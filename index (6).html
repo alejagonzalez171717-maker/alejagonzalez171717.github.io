@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Menú de comida rápida</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --naranja: #E85C0D; --naranja-claro: #FF8C42;
+      --marron: #7a3e2b;  --marron-oscuro: #4a2012;
+      --crema: #FFF8F0;   --verde-ok: #2e7d32;
+      --sombra: 0 4px 20px rgba(0,0,0,0.10); --radio: 18px;
+    }
+    body { font-family: 'Nunito', sans-serif; background: var(--crema); min-height: 100vh; padding-bottom: 60px; }
+
+    header { background: linear-gradient(135deg, var(--marron-oscuro), var(--marron)); color: #fff; text-align: center; padding: 26px 20px 20px; }
+    header h1 { font-family: 'Playfair Display', serif; font-size: 1.9rem; }
+    header p  { font-size: 0.85rem; opacity: 0.72; margin-top: 4px; }
+
+    /* PASOS */
+    .pasos { display: flex; justify-content: center; padding: 18px 20px 0; max-width: 640px; margin: 0 auto; }
+    .paso-item { flex: 1; text-align: center; position: relative; }
+    .paso-item:not(:last-child)::after { content: ''; position: absolute; top: 14px; left: 60%; right: -10%; height: 2px; background: #ddd; z-index: 0; }
+    .paso-item.activo:not(:last-child)::after, .paso-item.hecho:not(:last-child)::after { background: var(--naranja); }
+    .paso-circulo { width: 30px; height: 30px; border-radius: 50%; background: #ddd; color: #999; font-weight: 800; font-size: 0.85rem; display: flex; align-items: center; justify-content: center; margin: 0 auto 4px; position: relative; z-index: 1; transition: all 0.3s; }
+    .paso-item.activo .paso-circulo { background: var(--naranja); color: #fff; box-shadow: 0 0 0 4px rgba(232,92,13,0.2); }
+    .paso-item.hecho  .paso-circulo { background: var(--verde-ok); color: #fff; }
+    .paso-label { font-size: 0.7rem; font-weight: 700; color: #bbb; text-transform: uppercase; letter-spacing: 0.5px; }
+    .paso-item.activo .paso-label { color: var(--naranja); }
+    .paso-item.hecho  .paso-label { color: var(--verde-ok); }
+
+    .contenedor { max-width: 660px; margin: 18px auto 0; padding: 0 14px; }
+    .seccion { display: none; } .seccion.visible { display: block; }
+    .titulo-seccion { font-family: 'Playfair Display', serif; font-size: 1.45rem; color: var(--marron); margin-bottom: 3px; }
+    .subtitulo { font-size: 0.85rem; color: #aaa; margin-bottom: 16px; }
+
+    /* GRID PRINCIPAL — 3 columnas */
+    .productos-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+
+    .producto-card { background: #fff; border-radius: var(--radio); padding: 14px 10px; text-align: center; box-shadow: var(--sombra); cursor: pointer; border: 2.5px solid transparent; transition: all 0.25s; position: relative; user-select: none; }
+    .producto-card:hover { transform: translateY(-3px); }
+    .producto-card.seleccionado { border-color: var(--naranja); background: #fff5ee; }
+    .producto-card img { width: 84px; height: 84px; object-fit: cover; border-radius: 12px; }
+    .producto-card h3 { margin-top: 8px; font-size: 0.88rem; font-weight: 800; color: var(--marron); }
+    .precio-card { display: inline-block; margin-top: 5px; background: #fff0e0; color: var(--naranja); font-size: 0.8rem; font-weight: 800; padding: 2px 9px; border-radius: 20px; }
+    .check-badge { position: absolute; top: 7px; right: 7px; width: 20px; height: 20px; background: var(--naranja); color: #fff; border-radius: 50%; display: none; align-items: center; justify-content: center; font-size: 0.7rem; }
+    .producto-card.seleccionado .check-badge { display: flex; }
+
+    /* CANTIDAD hamburgesa / perro */
+    .cantidad-ctrl { display: none; align-items: center; justify-content: center; gap: 7px; margin-top: 8px; }
+    .producto-card.seleccionado .cantidad-ctrl { display: flex; }
+    .btn-qty { width: 24px; height: 24px; border-radius: 50%; border: none; background: var(--naranja); color: #fff; font-size: 1rem; cursor: pointer; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+    .btn-qty:hover { background: var(--marron); }
+    .qty-num { font-weight: 800; font-size: 0.95rem; color: var(--marron); min-width: 16px; text-align: center; }
+
+    /* SUBMENÚ EMPANADAS */
+    .emp-submenu {
+      display: none;
+      background: #fff;
+      border-radius: var(--radio);
+      box-shadow: var(--sombra);
+      padding: 16px;
+      margin-top: 14px;
+      border-left: 4px solid var(--naranja);
+      grid-column: 1 / -1; /* ocupa todo el ancho */
+    }
+    .emp-submenu.visible { display: block; }
+    .emp-submenu-titulo { font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: var(--naranja); margin-bottom: 12px; }
+
+    .emp-tipos { display: flex; flex-direction: column; gap: 8px; }
+    .emp-tipo-fila {
+      display: flex; align-items: center; gap: 12px;
+      background: #fffaf6; border: 1.5px solid #f0e8df;
+      border-radius: 12px; padding: 10px 14px;
+      transition: border-color 0.2s;
+    }
+    .emp-tipo-fila.tiene-cantidad { border-color: var(--naranja); background: #fff5ee; }
+    .emp-tipo-info { flex: 1; }
+    .emp-tipo-nombre { font-weight: 800; font-size: 0.9rem; color: var(--marron); }
+    .emp-tipo-desc   { font-size: 0.72rem; color: #bbb; margin-top: 1px; }
+    .emp-tipo-ctrl { display: flex; align-items: center; gap: 6px; }
+
+    /* BOTONES */
+    .btn-principal { display: block; width: 100%; margin-top: 20px; padding: 14px; background: var(--naranja); color: #fff; border: none; border-radius: 14px; font-family: 'Nunito', sans-serif; font-size: 1rem; font-weight: 800; cursor: pointer; transition: all 0.2s; box-shadow: 0 6px 18px rgba(232,92,13,0.28); }
+    .btn-principal:hover { background: var(--marron); transform: translateY(-2px); }
+    .btn-principal:disabled { background: #ccc; box-shadow: none; cursor: not-allowed; transform: none; }
+    .btn-secundario { display: block; width: 100%; margin-top: 10px; padding: 13px; background: transparent; color: var(--marron); border: 2px solid var(--marron); border-radius: 14px; font-family: 'Nunito', sans-serif; font-size: 1rem; font-weight: 700; cursor: pointer; transition: all 0.2s; }
+    .btn-secundario:hover { background: var(--marron); color: #fff; }
+
+    /* PERSONALIZAR */
+    .tabs-nav { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .tab-btn { padding: 7px 14px; border-radius: 30px; border: 2px solid #e8ddd5; background: transparent; font-family: 'Nunito', sans-serif; font-size: 0.82rem; font-weight: 700; color: #888; cursor: pointer; transition: all 0.2s; }
+    .tab-btn.activo { background: var(--naranja); border-color: var(--naranja); color: #fff; }
+
+    .producto-panel { background: #fff; border-radius: var(--radio); box-shadow: var(--sombra); padding: 18px; margin-bottom: 16px; }
+    .producto-panel-header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1.5px solid #f0e8df; }
+    .producto-panel-header img { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; }
+    .producto-panel-header h3 { font-size: 1rem; font-weight: 800; color: var(--marron); }
+    .producto-panel-header span { font-size: 0.78rem; color: #bbb; }
+
+    .grupo-opciones { margin-bottom: 16px; }
+    .grupo-titulo { font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: var(--naranja); margin-bottom: 8px; }
+    .nota-precio { font-size: 0.75rem; color: #bbb; margin-bottom: 8px; }
+
+    .opcion-row { display: flex; align-items: center; gap: 10px; padding: 10px 13px; border-radius: 12px; border: 1.5px solid #f0e8df; margin-bottom: 7px; cursor: pointer; transition: all 0.2s; }
+    .opcion-row:hover { border-color: var(--naranja-claro); background: #fff8f4; }
+    .opcion-row input { width: 17px; height: 17px; accent-color: var(--naranja); cursor: pointer; }
+    .opcion-row label { flex: 1; font-size: 0.9rem; font-weight: 600; color: #444; cursor: pointer; }
+    .opcion-precio { font-size: 0.8rem; font-weight: 700; color: var(--naranja); }
+
+    .nav-producto { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+
+    /* RESUMEN */
+    .resumen-card { background: #fff; border-radius: var(--radio); box-shadow: var(--sombra); padding: 20px; margin-bottom: 14px; }
+    .resumen-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid #f0e8df; }
+    .resumen-item:last-child { border-bottom: none; }
+    .resumen-item img { width: 46px; height: 46px; border-radius: 10px; object-fit: cover; }
+    .resumen-info { flex: 1; }
+    .resumen-nombre { font-weight: 800; color: var(--marron); font-size: 0.95rem; }
+    .resumen-cant   { font-size: 0.75rem; color: #bbb; margin-top: 2px; }
+    .resumen-detalle { font-size: 0.78rem; margin-top: 4px; }
+    .resumen-detalle span { display: inline-block; border-radius: 6px; padding: 1px 7px; margin: 2px 2px 0 0; font-weight: 600; }
+    .tag-sin     { background: #fff0e0; color: var(--marron); }
+    .tag-adicion { background: #e8f5e9; color: #2e7d32; }
+    .tag-bebida  { background: #e3f2fd; color: #1565c0; }
+    .resumen-precio { font-weight: 800; color: var(--naranja); font-size: 0.95rem; white-space: nowrap; }
+    .desglose { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #f0e8df; font-size: 0.77rem; color: #aaa; }
+    .desglose-fila { display: flex; justify-content: space-between; margin-bottom: 3px; }
+    .desglose-fila.subtotal-linea { margin-top: 5px; padding-top: 5px; border-top: 1px solid #f0e8df; color: var(--marron); font-weight: 800; font-size: 0.82rem; }
+    .total-fila { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; background: var(--marron); color: #fff; border-radius: 14px; }
+    .total-fila span:first-child { font-size: 0.95rem; font-weight: 700; }
+    .total-fila span:last-child  { font-size: 1.25rem; font-weight: 800; }
+
+    .exito-banner { text-align: center; padding: 28px 18px; background: #fff; border-radius: var(--radio); box-shadow: var(--sombra); margin-bottom: 14px; }
+    .exito-icono  { font-size: 3.2rem; display: block; margin-bottom: 8px; }
+    .exito-banner h2 { font-family: 'Playfair Display', serif; color: var(--verde-ok); font-size: 1.5rem; margin-bottom: 5px; }
+    .exito-banner p  { color: #aaa; font-size: 0.9rem; }
+
+    @media (max-width: 380px) { .productos-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; } .producto-card img { width: 68px; height: 68px; } }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🍔 Menú Rápido</h1>
+  <p>Pide a tu manera, como más te guste</p>
+</header>
+
+<div class="pasos" id="indicador-pasos">
+  <div class="paso-item activo" id="paso-1"><div class="paso-circulo">1</div><div class="paso-label">Menú</div></div>
+  <div class="paso-item"        id="paso-2"><div class="paso-circulo">2</div><div class="paso-label">Personalizar</div></div>
+  <div class="paso-item"        id="paso-3"><div class="paso-circulo">3</div><div class="paso-label">Resumen</div></div>
+</div>
+
+<div class="contenedor">
+
+  <!-- ===== PASO 1: MENÚ ===== -->
+  <div class="seccion visible" id="sec-menu">
+    <h2 class="titulo-seccion" style="margin-top:18px;">¿Qué vas a pedir?</h2>
+    <p class="subtitulo">Selecciona uno o varios productos</p>
+
+    <div class="productos-grid">
+
+      <!-- HAMBURGUESA -->
+      <div class="producto-card" data-id="hamburguesa" onclick="toggleSimple(this)">
+        <div class="check-badge">✓</div>
+        <img src="hamburguesa.jpg" alt="Hamburguesa">
+        <h3>Hamburguesa</h3>
+        <div class="precio-card">$12.000</div>
+        <div class="cantidad-ctrl" onclick="event.stopPropagation()">
+          <button class="btn-qty" onclick="cambiarCantidad('hamburguesa',-1)">−</button>
+          <span class="qty-num" id="qty-hamburguesa">1</span>
+          <button class="btn-qty" onclick="cambiarCantidad('hamburguesa',+1)">+</button>
+        </div>
+      </div>
+
+      <!-- EMPANADA (abre submenú) -->
+      <div class="producto-card" id="card-empanada" data-id="empanada" onclick="toggleEmpanada()">
+        <div class="check-badge" id="check-empanada">✓</div>
+        <img src="empanada.jpg" alt="Empanada">
+        <h3>Empanada</h3>
+        <div class="precio-card">$5.000</div>
+        <div style="font-size:0.7rem;color:#bbb;margin-top:4px;">Elige el tipo ↓</div>
+      </div>
+
+      <!-- PERRO -->
+      <div class="producto-card" data-id="perro" onclick="toggleSimple(this)">
+        <div class="check-badge">✓</div>
+        <img src="perro.jpg" alt="Perro Caliente">
+        <h3>Perro Caliente</h3>
+        <div class="precio-card">$8.000</div>
+        <div class="cantidad-ctrl" onclick="event.stopPropagation()">
+          <button class="btn-qty" onclick="cambiarCantidad('perro',-1)">−</button>
+          <span class="qty-num" id="qty-perro">1</span>
+          <button class="btn-qty" onclick="cambiarCantidad('perro',+1)">+</button>
+        </div>
+      </div>
+
+      <!-- SUBMENÚ EMPANADAS (ocupa fila completa) -->
+      <div class="emp-submenu" id="emp-submenu">
+        <div class="emp-submenu-titulo">🫔 ¿Cuáles empanadas?</div>
+        <div class="emp-tipos" id="emp-tipos"></div>
+      </div>
+
+    </div>
+
+    <button class="btn-principal" id="btn-continuar-menu" onclick="irAPersonalizar()" disabled>
+      Continuar →
+    </button>
+  </div>
+
+  <!-- ===== PASO 2: PERSONALIZAR ===== -->
+  <div class="seccion" id="sec-personalizar">
+    <h2 class="titulo-seccion" style="margin-top:18px;">Personaliza tu pedido</h2>
+    <p class="subtitulo">Ajusta ingredientes, adiciones y bebida</p>
+    <div class="tabs-nav" id="tabs-nav"></div>
+    <div id="paneles-personalizar"></div>
+    <div class="nav-producto">
+      <button class="btn-secundario" style="width:auto;padding:11px 20px;" onclick="irAMenu()">← Volver</button>
+      <button class="btn-principal"  style="width:auto;padding:11px 26px;margin-top:0;" onclick="irAResumen()">Ver resumen →</button>
+    </div>
+  </div>
+
+  <!-- ===== PASO 3: RESUMEN ===== -->
+  <div class="seccion" id="sec-resumen">
+    <h2 class="titulo-seccion" style="margin-top:18px;">Resumen del pedido</h2>
+    <p class="subtitulo">Revisa todo antes de confirmar</p>
+    <div id="resumen-contenido"></div>
+    <button class="btn-principal" onclick="confirmarPedido()">✅ Confirmar pedido</button>
+    <button class="btn-secundario" onclick="irAPersonalizar()">← Editar</button>
+  </div>
+
+  <!-- ===== CONFIRMACIÓN ===== -->
+  <div class="seccion" id="sec-confirmacion">
+    <div class="exito-banner" style="margin-top:18px;">
+      <span class="exito-icono">🎉</span>
+      <h2>¡Pedido enviado!</h2>
+      <p>Tu pedido fue registrado con éxito.<br>¡Gracias por tu compra!</p>
+    </div>
+    <div id="resumen-final"></div>
+    <button class="btn-principal" onclick="nuevoPedido()">🔄 Hacer otro pedido</button>
+  </div>
+
+</div>
+
+<script>
+  // ── DATOS ──────────────────────────────────────────────────────────
+  const TIPOS_EMPANADA = [
+    { id: 'emp_carne',    nombre: 'Carne',    desc: 'Carne molida y papa',             ingredientes: ['Carne molida', 'Papa'] },
+    { id: 'emp_vallunas', nombre: 'Vallunas', desc: 'Carne desmechada y papa criolla', ingredientes: ['Carne desmechada', 'Papa criolla'] },
+    { id: 'emp_pollo',    nombre: 'Pollo',    desc: 'Pollo desmenuzado y sazonado',    ingredientes: ['Pollo desmenuzado'] },
+    { id: 'emp_guayaba',  nombre: 'Dulce — Guayaba con queso', desc: 'Empanada dulce', ingredientes: [] },
+    { id: 'emp_pina',     nombre: 'Dulce — Piña',              desc: 'Empanada dulce', ingredientes: [] },
+  ];
+
+  const PRODUCTOS_SIMPLES = {
+    hamburguesa: { nombre: 'Hamburguesa',   img: 'hamburguesa.jpg', precio: 12000, ingredientes: ['Pan', 'Carne', 'Queso', 'Tomate', 'Lechuga', 'Cebolla', 'Salsa'] },
+    perro:       { nombre: 'Perro Caliente',img: 'perro.jpg',       precio: 8000,  ingredientes: ['Salchicha', 'Papitas', 'Kétchup', 'Mostaza', 'Salsa rosada', 'Mayonesa', 'Cebolla', 'Tocineta ahumada', 'Queso'] },
+  };
+
+  const ADICIONES = [
+    { id: 'huevo_codorniz', nombre: 'Huevos de codorniz', precio: 1000 },
+    { id: 'huevo_frito',    nombre: 'Huevo frito',        precio: 1000 },
+    { id: 'tocineta',       nombre: 'Tocineta',           precio: 1000 },
+    { id: 'maiz',           nombre: 'Maíz tierno',        precio: 1000 },
+    { id: 'tajadas',        nombre: 'Tajadas',             precio: 1000 },
+    { id: 'papa_crispy',    nombre: 'Papa crispy',         precio: 1000 },
+    { id: 'aguacate',       nombre: 'Aguacate',            precio: 1000 },
+    { id: 'chorizo',        nombre: 'Chorizo extra',       precio: 2000 },
+  ];
+
+  const BEBIDAS = [
+    { id: 'gaseosa_400',  nombre: 'Gaseosa 400 ml', precio: 7000  },
+    { id: 'gaseosa_1400', nombre: 'Gaseosa 1.4 L',  precio: 10000 },
+    { id: 'agua',         nombre: 'Agua 500 ml',     precio: 7000  },
+    { id: 'limonada',     nombre: 'Limonada',        precio: 7000  },
+    { id: 'jugo',         nombre: 'Jugo natural',    precio: 7000  },
+  ];
+
+  // ── ESTADO ─────────────────────────────────────────────────────────
+  // seleccionSimples: { hamburguesa: true/false, perro: true/false }
+  // cantidades: { hamburguesa: N, perro: N }
+  // cantidadesEmpanada: { emp_carne: N, emp_vallunas: N, ... }
+  // personalizacion: { [itemId]: { ingredientes, adiciones, bebida } }
+
+  let seleccionSimples   = {};
+  let cantidades         = { hamburguesa: 1, perro: 1 };
+  let cantidadesEmpanada = {};
+  let empSubmenuAbierto  = false;
+  let personalizacion    = {};
+
+  TIPOS_EMPANADA.forEach(t => cantidadesEmpanada[t.id] = 0);
+
+  // Inicializar submenú de empanadas
+  (function buildEmpSubmenu() {
+    const cont = document.getElementById('emp-tipos');
+    TIPOS_EMPANADA.forEach(t => {
+      const fila = document.createElement('div');
+      fila.className = 'emp-tipo-fila';
+      fila.id = 'fila-' + t.id;
+      fila.innerHTML = `
+        <div class="emp-tipo-info">
+          <div class="emp-tipo-nombre">${t.nombre}</div>
+          <div class="emp-tipo-desc">${t.desc}</div>
+        </div>
+        <div class="emp-tipo-ctrl">
+          <button class="btn-qty" onclick="cambiarEmpanada('${t.id}',-1)">−</button>
+          <span class="qty-num" id="qty-${t.id}">0</span>
+          <button class="btn-qty" onclick="cambiarEmpanada('${t.id}',+1)">+</button>
+        </div>`;
+      cont.appendChild(fila);
+    });
+  })();
+
+  // ── MENÚ ───────────────────────────────────────────────────────────
+  function toggleSimple(card) {
+    const id = card.dataset.id;
+    if (seleccionSimples[id]) {
+      delete seleccionSimples[id];
+      card.classList.remove('seleccionado');
+    } else {
+      seleccionSimples[id] = true;
+      card.classList.add('seleccionado');
+    }
+    actualizarBoton();
+  }
+
+  function toggleEmpanada() {
+    empSubmenuAbierto = !empSubmenuAbierto;
+    document.getElementById('emp-submenu').classList.toggle('visible', empSubmenuAbierto);
+  }
+
+  function cambiarEmpanada(id, delta) {
+    cantidadesEmpanada[id] = Math.max(0, cantidadesEmpanada[id] + delta);
+    document.getElementById('qty-' + id).textContent = cantidadesEmpanada[id];
+    document.getElementById('fila-' + id).classList.toggle('tiene-cantidad', cantidadesEmpanada[id] > 0);
+    // Marcar card empanada si alguna tiene cantidad
+    const hayEmpanadas = TIPOS_EMPANADA.some(t => cantidadesEmpanada[t.id] > 0);
+    document.getElementById('card-empanada').classList.toggle('seleccionado', hayEmpanadas);
+    document.getElementById('check-empanada').style.display = hayEmpanadas ? 'flex' : 'none';
+    actualizarBoton();
+  }
+
+  function cambiarCantidad(id, delta) {
+    cantidades[id] = Math.max(1, cantidades[id] + delta);
+    document.getElementById('qty-' + id).textContent = cantidades[id];
+  }
+
+  function actualizarBoton() {
+    const haySimples   = Object.keys(seleccionSimples).length > 0;
+    const hayEmpanadas = TIPOS_EMPANADA.some(t => cantidadesEmpanada[t.id] > 0);
+    document.getElementById('btn-continuar-menu').disabled = !(haySimples || hayEmpanadas);
+  }
+
+  // ── ARMAR ITEMS SELECCIONADOS ──────────────────────────────────────
+  function getItemsSeleccionados() {
+    const items = [];
+    // Productos simples
+    Object.keys(seleccionSimples).forEach(id => {
+      const info = PRODUCTOS_SIMPLES[id];
+      items.push({ id, nombre: info.nombre, img: info.img, precio: info.precio, cant: cantidades[id], ingredientesBase: [...info.ingredientes], esEmpanada: false });
+    });
+    // Empanadas
+    TIPOS_EMPANADA.forEach(t => {
+      if (cantidadesEmpanada[t.id] > 0) {
+        items.push({ id: t.id, nombre: 'Empanada ' + t.nombre, img: 'empanada.jpg', precio: 5000, cant: cantidadesEmpanada[t.id], ingredientesBase: [...t.ingredientes], esEmpanada: true });
+      }
+    });
+    return items;
+  }
+
+  // ── PERSONALIZAR ───────────────────────────────────────────────────
+  function irAPersonalizar() {
+    const items = getItemsSeleccionados();
+    // Asegurar personalizacion existe para cada item
+    items.forEach(item => {
+      if (!personalizacion[item.id]) {
+        personalizacion[item.id] = { ingredientes: [...item.ingredientesBase], adiciones: [], bebida: '' };
+      }
+    });
+    construirPaneles(items);
+    mostrarSeccion('personalizar');
+    setPaso(2);
+  }
+
+  function construirPaneles(items) {
+    const nav  = document.getElementById('tabs-nav');
+    const cont = document.getElementById('paneles-personalizar');
+    nav.innerHTML = ''; cont.innerHTML = '';
+
+    items.forEach((item, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'tab-btn' + (i === 0 ? ' activo' : '');
+      btn.textContent = item.nombre;
+      btn.onclick = () => activarTab(item.id, items);
+      btn.id = 'tab-' + item.id;
+      nav.appendChild(btn);
+
+      const panel = document.createElement('div');
+      panel.id = 'panel-' + item.id;
+      panel.style.display = i === 0 ? 'block' : 'none';
+      panel.innerHTML = panelHTML(item);
+      cont.appendChild(panel);
+    });
+  }
+
+  function activarTab(id, items) {
+    items.forEach(item => {
+      const p = document.getElementById('panel-' + item.id);
+      const t = document.getElementById('tab-' + item.id);
+      if (p) p.style.display = item.id === id ? 'block' : 'none';
+      if (t) t.classList.toggle('activo', item.id === id);
+    });
+  }
+
+  function panelHTML(item) {
+    const p = personalizacion[item.id];
+    const cant = item.cant > 1 ? ` × ${item.cant}` : '';
+
+    let ingSection = '';
+    if (item.ingredientesBase.length > 0) {
+      ingSection = `
+        <div class="grupo-opciones">
+          <div class="grupo-titulo">🥗 Ingredientes (quitar)</div>
+          <p class="nota-precio">Desmarca los que no quieres</p>
+          ${item.ingredientesBase.map(ing => `
+            <div class="opcion-row">
+              <input type="checkbox" id="ing-${item.id}-${ing}" value="${ing}" checked
+                onchange="actualizarIngrediente('${item.id}','${ing}',this.checked)">
+              <label for="ing-${item.id}-${ing}">${ing}</label>
+            </div>`).join('')}
+        </div>`;
+    }
+
+    return `
+      <div class="producto-panel">
+        <div class="producto-panel-header">
+          <img src="${item.img}" alt="${item.nombre}">
+          <div><h3>${item.nombre}</h3><span>${formatoPrecio(item.precio)}${cant}</span></div>
+        </div>
+        ${ingSection}
+        <div class="grupo-opciones">
+          <div class="grupo-titulo">➕ Adiciones</div>
+          <p class="nota-precio">Extras con costo adicional</p>
+          ${ADICIONES.map(ad => `
+            <div class="opcion-row">
+              <input type="checkbox" id="ad-${item.id}-${ad.id}" value="${ad.id}"
+                onchange="actualizarAdicion('${item.id}','${ad.id}',this.checked)">
+              <label for="ad-${item.id}-${ad.id}">${ad.nombre}</label>
+              <span class="opcion-precio">+${formatoPrecio(ad.precio)}</span>
+            </div>`).join('')}
+        </div>
+        <div class="grupo-opciones">
+          <div class="grupo-titulo">🥤 Bebida</div>
+          ${BEBIDAS.map(b => `
+            <div class="opcion-row">
+              <input type="radio" id="beb-${item.id}-${b.id}" name="beb-${item.id}" value="${b.id}"
+                onchange="personalizacion['${item.id}'].bebida='${b.id}'">
+              <label for="beb-${item.id}-${b.id}">${b.nombre}</label>
+              <span class="opcion-precio">${formatoPrecio(b.precio)}</span>
+            </div>`).join('')}
+        </div>
+      </div>`;
+  }
+
+  function actualizarIngrediente(id, ing, checked) {
+    const lista = personalizacion[id].ingredientes;
+    if (checked) { if (!lista.includes(ing)) lista.push(ing); }
+    else { personalizacion[id].ingredientes = lista.filter(x => x !== ing); }
+  }
+
+  function actualizarAdicion(id, adId, checked) {
+    const lista = personalizacion[id].adiciones;
+    if (checked) { if (!lista.includes(adId)) lista.push(adId); }
+    else { personalizacion[id].adiciones = lista.filter(x => x !== adId); }
+  }
+
+  // ── RESUMEN ────────────────────────────────────────────────────────
+  function irAResumen() { construirResumen(); mostrarSeccion('resumen'); setPaso(3); }
+
+  function construirResumen() {
+    const items  = getItemsSeleccionados();
+    const cont   = document.getElementById('resumen-contenido');
+    let total    = 0;
+    let html     = '<div class="resumen-card">';
+    const snapshot = [];
+
+    items.forEach(item => {
+      const p    = personalizacion[item.id] || { ingredientes: [], adiciones: [], bebida: '' };
+      const cant = item.cant;
+      const quitados   = item.ingredientesBase.filter(i => !p.ingredientes.includes(i));
+      const bebidaInfo = BEBIDAS.find(b => b.id === p.bebida);
+
+      let subtotal = item.precio * cant;
+      let desgloseHTML = `<div class="desglose"><div class="desglose-fila"><span>${item.nombre} × ${cant}</span><span>${formatoPrecio(item.precio * cant)}</span></div>`;
+
+      p.adiciones.forEach(adId => {
+        const ad = ADICIONES.find(a => a.id === adId);
+        if (ad) { const ap = ad.precio * cant; subtotal += ap; desgloseHTML += `<div class="desglose-fila"><span>+ ${ad.nombre} × ${cant}</span><span>${formatoPrecio(ap)}</span></div>`; }
+      });
+      if (bebidaInfo) {
+        const bp = bebidaInfo.precio * cant; subtotal += bp;
+        desgloseHTML += `<div class="desglose-fila"><span>🥤 ${bebidaInfo.nombre} × ${cant}</span><span>${formatoPrecio(bp)}</span></div>`;
+      }
+      desgloseHTML += `<div class="desglose-fila subtotal-linea"><span>Subtotal</span><span>${formatoPrecio(subtotal)}</span></div></div>`;
+      total += subtotal;
+
+      html += `
+        <div class="resumen-item">
+          <img src="${item.img}" alt="${item.nombre}">
+          <div class="resumen-info">
+            <div class="resumen-nombre">${item.nombre}</div>
+            <div class="resumen-cant">Cantidad: ${cant}</div>
+            <div class="resumen-detalle">
+              ${quitados.map(q => `<span class="tag-sin">Sin ${q}</span>`).join('')}
+              ${p.adiciones.map(a => { const ad = ADICIONES.find(x => x.id === a); return ad ? `<span class="tag-adicion">+ ${ad.nombre}</span>` : ''; }).join('')}
+              ${bebidaInfo ? `<span class="tag-bebida">🥤 ${bebidaInfo.nombre}</span>` : ''}
+            </div>
+            ${desgloseHTML}
+          </div>
+          <div class="resumen-precio">${formatoPrecio(subtotal)}</div>
+        </div>`;
+
+      snapshot.push({
+        id: item.id, nombre: item.nombre, img: item.img, cant, subtotal,
+        quitados,
+        adiciones: p.adiciones.map(a => ADICIONES.find(x => x.id === a)?.nombre).filter(Boolean),
+        bebida: bebidaInfo?.nombre || ''
+      });
+    });
+
+    html += `</div><div class="total-fila"><span>Total del pedido</span><span>${formatoPrecio(total)}</span></div>`;
+    cont.innerHTML = html;
+    return { total, snapshot };
+  }
+
+  // ── CONFIRMAR ──────────────────────────────────────────────────────
+  function confirmarPedido() {
+    const { total, snapshot } = construirResumen();
+    const pedido = {
+      id: Date.now(),
+      hora:  new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }),
+      fecha: new Date().toLocaleDateString('es-CO'),
+      items: snapshot, total, estado: 'pendiente'
+    };
+    const pedidos = JSON.parse(localStorage.getItem('pedidos') || '[]');
+    pedidos.unshift(pedido);
+    localStorage.setItem('pedidos', JSON.stringify(pedidos));
+    document.getElementById('resumen-final').innerHTML = document.getElementById('resumen-contenido').innerHTML;
+    mostrarSeccion('confirmacion');
+    setPaso(3);
+  }
+
+  // ── NUEVO PEDIDO ───────────────────────────────────────────────────
+  function nuevoPedido() {
+    seleccionSimples = {};
+    cantidades = { hamburguesa: 1, perro: 1 };
+    TIPOS_EMPANADA.forEach(t => { cantidadesEmpanada[t.id] = 0; document.getElementById('qty-' + t.id).textContent = 0; document.getElementById('fila-' + t.id).classList.remove('tiene-cantidad'); });
+    personalizacion = {};
+    empSubmenuAbierto = false;
+    document.getElementById('emp-submenu').classList.remove('visible');
+    document.querySelectorAll('.producto-card').forEach(c => c.classList.remove('seleccionado'));
+    document.getElementById('check-empanada').style.display = 'none';
+    ['hamburguesa','perro'].forEach(id => { const el = document.getElementById('qty-' + id); if (el) el.textContent = 1; });
+    document.getElementById('btn-continuar-menu').disabled = true;
+    irAMenu();
+  }
+
+  // ── UTILS ──────────────────────────────────────────────────────────
+  function irAMenu() { mostrarSeccion('menu'); setPaso(1); }
+  function mostrarSeccion(nombre) {
+    ['menu','personalizar','resumen','confirmacion'].forEach(s => document.getElementById('sec-' + s).classList.toggle('visible', s === nombre));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function setPaso(n) {
+    [1,2,3].forEach(i => {
+      const el = document.getElementById('paso-' + i);
+      el.classList.remove('activo','hecho');
+      if (i < n) el.classList.add('hecho'); else if (i === n) el.classList.add('activo');
+    });
+  }
+  function formatoPrecio(n) { return '$' + n.toLocaleString('es-CO'); }
+</script>
+</body>
+</html>
